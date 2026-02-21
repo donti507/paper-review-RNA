@@ -1,0 +1,666 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>RNA-seq Meta-Analysis Mind Map</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Space+Mono:ital,wght@0,400;0,700;1,400&family=Syne:wght@400;600;700;800&display=swap');
+
+  :root {
+    --bg: #0a0e1a;
+    --center: #00ffc8;
+    --branch1: #ff6b6b;
+    --branch2: #ffd93d;
+    --branch3: #6bcb77;
+    --branch4: #4d96ff;
+    --branch5: #c77dff;
+    --branch6: #ff9f43;
+    --branch7: #00d2d3;
+    --text-main: #e8eaf6;
+    --text-dim: #8892b0;
+    --glow: rgba(0,255,200,0.15);
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--bg);
+    font-family: 'Syne', sans-serif;
+    color: var(--text-main);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  header {
+    padding: 24px 40px 16px;
+    border-bottom: 1px solid rgba(0,255,200,0.12);
+    display: flex;
+    align-items: center;
+    gap: 16px;
+  }
+
+  header .badge {
+    font-family: 'Space Mono', monospace;
+    font-size: 10px;
+    color: var(--center);
+    background: rgba(0,255,200,0.08);
+    border: 1px solid rgba(0,255,200,0.25);
+    padding: 4px 10px;
+    border-radius: 2px;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+  }
+
+  header h1 {
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--text-dim);
+    letter-spacing: 0.5px;
+  }
+
+  header span {
+    font-size: 13px;
+    color: rgba(136,146,176,0.6);
+    margin-left: auto;
+    font-family: 'Space Mono', monospace;
+  }
+
+  .canvas-wrapper {
+    display: flex;
+    justify-content: center;
+    align-items: flex-start;
+    padding: 20px 20px 60px;
+    min-height: calc(100vh - 80px);
+  }
+
+  svg {
+    width: 100%;
+    max-width: 1400px;
+    height: auto;
+    overflow: visible;
+  }
+
+  /* Nodes */
+  .center-node {
+    cursor: default;
+  }
+
+  .branch-node {
+    cursor: pointer;
+    transition: all 0.3s;
+  }
+
+  .branch-node:hover .node-bg {
+    filter: brightness(1.3);
+  }
+
+  .leaf-node {
+    cursor: pointer;
+  }
+
+  .leaf-node:hover .leaf-bg {
+    filter: brightness(1.25);
+  }
+
+  /* Tooltip */
+  .tooltip {
+    position: fixed;
+    background: rgba(10,14,26,0.97);
+    border: 1px solid rgba(255,255,255,0.12);
+    border-radius: 6px;
+    padding: 14px 18px;
+    max-width: 300px;
+    pointer-events: none;
+    z-index: 1000;
+    opacity: 0;
+    transition: opacity 0.2s;
+    font-size: 13px;
+    line-height: 1.6;
+    color: var(--text-dim);
+    box-shadow: 0 8px 40px rgba(0,0,0,0.6);
+  }
+
+  .tooltip.show { opacity: 1; }
+  .tooltip strong {
+    display: block;
+    margin-bottom: 6px;
+    font-size: 14px;
+    color: var(--text-main);
+  }
+
+  /* Legend */
+  .legend {
+    position: fixed;
+    bottom: 28px;
+    right: 30px;
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    background: rgba(10,14,26,0.9);
+    border: 1px solid rgba(255,255,255,0.08);
+    border-radius: 8px;
+    padding: 14px 18px;
+  }
+
+  .legend-title {
+    font-size: 10px;
+    letter-spacing: 2px;
+    color: var(--text-dim);
+    text-transform: uppercase;
+    font-family: 'Space Mono', monospace;
+    margin-bottom: 4px;
+  }
+
+  .legend-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 12px;
+    color: var(--text-dim);
+  }
+
+  .legend-dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+
+  /* Pulse animation for center */
+  @keyframes pulse-ring {
+    0% { r: 52; opacity: 0.6; }
+    100% { r: 68; opacity: 0; }
+  }
+
+  .pulse { animation: pulse-ring 2.5s ease-out infinite; }
+  .pulse2 { animation: pulse-ring 2.5s ease-out 1s infinite; }
+
+  @keyframes fadeIn {
+    from { opacity: 0; transform: scale(0.95); }
+    to { opacity: 1; transform: scale(1); }
+  }
+
+  svg { animation: fadeIn 0.6s ease-out; }
+</style>
+</head>
+<body>
+
+<header>
+  <span class="badge">Mind Map</span>
+  <h1>Unifying RNA-seq Data Using Meta-Analysis — Panahi et al., Current Plant Biology 2025</h1>
+  <span>Hover nodes for details</span>
+</header>
+
+<div class="canvas-wrapper">
+<svg viewBox="0 0 1400 1000" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <!-- Glow filters -->
+    <filter id="glow-center">
+      <feGaussianBlur stdDeviation="6" result="blur"/>
+      <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+    <filter id="glow-b1">
+      <feGaussianBlur stdDeviation="4" result="blur"/>
+      <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+
+    <!-- Gradients -->
+    <radialGradient id="center-grad" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#00ffc8" stop-opacity="0.25"/>
+      <stop offset="100%" stop-color="#00ffc8" stop-opacity="0.05"/>
+    </radialGradient>
+    <radialGradient id="bg-grad" cx="50%" cy="50%" r="60%">
+      <stop offset="0%" stop-color="#0f1629"/>
+      <stop offset="100%" stop-color="#0a0e1a"/>
+    </radialGradient>
+
+    <!-- Branch colors as gradients -->
+    <linearGradient id="g1" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#ff6b6b"/><stop offset="100%" stop-color="#ff4757"/>
+    </linearGradient>
+    <linearGradient id="g2" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#ffd93d"/><stop offset="100%" stop-color="#f9ca24"/>
+    </linearGradient>
+    <linearGradient id="g3" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#6bcb77"/><stop offset="100%" stop-color="#44bd52"/>
+    </linearGradient>
+    <linearGradient id="g4" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#4d96ff"/><stop offset="100%" stop-color="#2272ff"/>
+    </linearGradient>
+    <linearGradient id="g5" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#c77dff"/><stop offset="100%" stop-color="#a045f5"/>
+    </linearGradient>
+    <linearGradient id="g6" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#ff9f43"/><stop offset="100%" stop-color="#e17e2a"/>
+    </linearGradient>
+    <linearGradient id="g7" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#00d2d3"/><stop offset="100%" stop-color="#00a8a9"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Background -->
+  <rect width="1400" height="1000" fill="url(#bg-grad)"/>
+
+  <!-- Subtle grid lines -->
+  <g opacity="0.04" stroke="#ffffff" stroke-width="0.5">
+    <line x1="0" y1="100" x2="1400" y2="100"/><line x1="0" y1="200" x2="1400" y2="200"/>
+    <line x1="0" y1="300" x2="1400" y2="300"/><line x1="0" y1="400" x2="1400" y2="400"/>
+    <line x1="0" y1="500" x2="1400" y2="500"/><line x1="0" y1="600" x2="1400" y2="600"/>
+    <line x1="0" y1="700" x2="1400" y2="700"/><line x1="0" y1="800" x2="1400" y2="800"/>
+    <line x1="0" y1="900" x2="1400" y2="900"/>
+    <line x1="100" y1="0" x2="100" y2="1000"/><line x1="200" y1="0" x2="200" y2="1000"/>
+    <line x1="300" y1="0" x2="300" y2="1000"/><line x1="400" y1="0" x2="400" y2="1000"/>
+    <line x1="500" y1="0" x2="500" y2="1000"/><line x1="600" y1="0" x2="600" y2="1000"/>
+    <line x1="700" y1="0" x2="700" y2="1000"/><line x1="800" y1="0" x2="800" y2="1000"/>
+    <line x1="900" y1="0" x2="900" y2="1000"/><line x1="1000" y1="0" x2="1000" y2="1000"/>
+    <line x1="1100" y1="0" x2="1100" y2="1000"/><line x1="1200" y1="0" x2="1200" y2="1000"/>
+    <line x1="1300" y1="0" x2="1300" y2="1000"/>
+  </g>
+
+  <!-- ============================================================ -->
+  <!--  CONNECTOR LINES (drawn first, behind nodes)                 -->
+  <!-- ============================================================ -->
+
+  <!-- Center → Branch 1 (Data Collection - top-left) -->
+  <path d="M 700 500 Q 560 430 460 340" stroke="#ff6b6b" stroke-width="2.5" fill="none" stroke-opacity="0.6"/>
+  <!-- Center → Branch 2 (Normalization - left) -->
+  <path d="M 700 500 Q 580 500 440 500" stroke="#ffd93d" stroke-width="2.5" fill="none" stroke-opacity="0.6"/>
+  <!-- Center → Branch 3 (Statistical Approaches - bottom-left) -->
+  <path d="M 700 500 Q 600 590 460 660" stroke="#6bcb77" stroke-width="2.5" fill="none" stroke-opacity="0.6"/>
+  <!-- Center → Branch 4 (Computational Tools - bottom-right) -->
+  <path d="M 700 500 Q 800 590 940 660" stroke="#4d96ff" stroke-width="2.5" fill="none" stroke-opacity="0.6"/>
+  <!-- Center → Branch 5 (Applications - right) -->
+  <path d="M 700 500 Q 820 500 960 500" stroke="#c77dff" stroke-width="2.5" fill="none" stroke-opacity="0.6"/>
+  <!-- Center → Branch 6 (Challenges - top-right) -->
+  <path d="M 700 500 Q 820 420 960 340" stroke="#ff9f43" stroke-width="2.5" fill="none" stroke-opacity="0.6"/>
+  <!-- Center → Branch 7 (AI & Multi-Omics - top) -->
+  <path d="M 700 500 Q 700 390 700 290" stroke="#00d2d3" stroke-width="2.5" fill="none" stroke-opacity="0.6"/>
+
+  <!-- Branch 1 leaves -->
+  <line x1="460" y1="340" x2="310" y2="250" stroke="#ff6b6b" stroke-width="1.5" stroke-opacity="0.4"/>
+  <line x1="460" y1="340" x2="290" y2="340" stroke="#ff6b6b" stroke-width="1.5" stroke-opacity="0.4"/>
+  <line x1="460" y1="340" x2="320" y2="430" stroke="#ff6b6b" stroke-width="1.5" stroke-opacity="0.4"/>
+
+  <!-- Branch 2 leaves -->
+  <line x1="440" y1="500" x2="275" y2="440" stroke="#ffd93d" stroke-width="1.5" stroke-opacity="0.4"/>
+  <line x1="440" y1="500" x2="265" y2="510" stroke="#ffd93d" stroke-width="1.5" stroke-opacity="0.4"/>
+  <line x1="440" y1="500" x2="285" y2="570" stroke="#ffd93d" stroke-width="1.5" stroke-opacity="0.4"/>
+
+  <!-- Branch 3 leaves -->
+  <line x1="460" y1="660" x2="310" y2="690" stroke="#6bcb77" stroke-width="1.5" stroke-opacity="0.4"/>
+  <line x1="460" y1="660" x2="300" y2="760" stroke="#6bcb77" stroke-width="1.5" stroke-opacity="0.4"/>
+  <line x1="460" y1="660" x2="430" y2="775" stroke="#6bcb77" stroke-width="1.5" stroke-opacity="0.4"/>
+
+  <!-- Branch 4 leaves -->
+  <line x1="940" y1="660" x2="1090" y2="690" stroke="#4d96ff" stroke-width="1.5" stroke-opacity="0.4"/>
+  <line x1="940" y1="660" x2="1090" y2="775" stroke="#4d96ff" stroke-width="1.5" stroke-opacity="0.4"/>
+  <line x1="940" y1="660" x2="970" y2="780" stroke="#4d96ff" stroke-width="1.5" stroke-opacity="0.4"/>
+
+  <!-- Branch 5 leaves -->
+  <line x1="960" y1="500" x2="1115" y2="440" stroke="#c77dff" stroke-width="1.5" stroke-opacity="0.4"/>
+  <line x1="960" y1="500" x2="1130" y2="510" stroke="#c77dff" stroke-width="1.5" stroke-opacity="0.4"/>
+  <line x1="960" y1="500" x2="1110" y2="575" stroke="#c77dff" stroke-width="1.5" stroke-opacity="0.4"/>
+
+  <!-- Branch 6 leaves -->
+  <line x1="960" y1="340" x2="1100" y2="255" stroke="#ff9f43" stroke-width="1.5" stroke-opacity="0.4"/>
+  <line x1="960" y1="340" x2="1120" y2="340" stroke="#ff9f43" stroke-width="1.5" stroke-opacity="0.4"/>
+  <line x1="960" y1="340" x2="1095" y2="420" stroke="#ff9f43" stroke-width="1.5" stroke-opacity="0.4"/>
+
+  <!-- Branch 7 leaves -->
+  <line x1="700" y1="290" x2="580" y2="185" stroke="#00d2d3" stroke-width="1.5" stroke-opacity="0.4"/>
+  <line x1="700" y1="290" x2="700" y2="165" stroke="#00d2d3" stroke-width="1.5" stroke-opacity="0.4"/>
+  <line x1="700" y1="290" x2="820" y2="185" stroke="#00d2d3" stroke-width="1.5" stroke-opacity="0.4"/>
+
+  <!-- ============================================================ -->
+  <!--  CENTER NODE                                                  -->
+  <!-- ============================================================ -->
+  <g class="center-node" filter="url(#glow-center)">
+    <circle cx="700" cy="500" r="68" fill="url(#center-grad)" stroke="#00ffc8" stroke-width="2" class="pulse"/>
+    <circle cx="700" cy="500" r="68" fill="url(#center-grad)" stroke="#00ffc8" stroke-width="2" class="pulse2"/>
+    <circle cx="700" cy="500" r="54" fill="#0d1a2a" stroke="#00ffc8" stroke-width="2"/>
+    <text x="700" y="492" text-anchor="middle" font-family="Syne" font-weight="800" font-size="11" fill="#00ffc8" letter-spacing="1">RNA-seq</text>
+    <text x="700" y="507" text-anchor="middle" font-family="Syne" font-weight="800" font-size="11" fill="#00ffc8" letter-spacing="1">META-ANALYSIS</text>
+    <text x="700" y="522" text-anchor="middle" font-family="Space Mono" font-size="8" fill="#00ffc8" opacity="0.7">Plant Genomics</text>
+  </g>
+
+  <!-- ============================================================ -->
+  <!--  BRANCH 1: DATA COLLECTION & PREPARATION (top-left, red)     -->
+  <!-- ============================================================ -->
+  <g class="branch-node" data-tip="data-collection">
+    <circle cx="460" cy="340" r="42" fill="#0d1420" stroke="#ff6b6b" stroke-width="2" class="node-bg"/>
+    <text x="460" y="333" text-anchor="middle" font-family="Syne" font-weight="700" font-size="10" fill="#ff6b6b">DATA</text>
+    <text x="460" y="347" text-anchor="middle" font-family="Syne" font-weight="700" font-size="10" fill="#ff6b6b">COLLECTION</text>
+  </g>
+  <!-- Leaves -->
+  <g class="leaf-node" data-tip="repositories">
+    <rect x="225" y="220" width="170" height="60" rx="6" fill="#1a0f14" stroke="#ff6b6b" stroke-width="1.5" stroke-opacity="0.7" class="leaf-bg"/>
+    <text x="310" y="244" text-anchor="middle" font-family="Syne" font-weight="600" font-size="10" fill="#ff6b6b">Public Repositories</text>
+    <text x="310" y="260" text-anchor="middle" font-family="Space Mono" font-size="8" fill="#8892b0">GEO · ArrayExpress</text>
+  </g>
+  <g class="leaf-node" data-tip="qc">
+    <rect x="195" y="310" width="190" height="60" rx="6" fill="#1a0f14" stroke="#ff6b6b" stroke-width="1.5" stroke-opacity="0.7" class="leaf-bg"/>
+    <text x="290" y="334" text-anchor="middle" font-family="Syne" font-weight="600" font-size="10" fill="#ff6b6b">Quality Control</text>
+    <text x="290" y="350" text-anchor="middle" font-family="Space Mono" font-size="8" fill="#8892b0">Trimming · Alignment</text>
+  </g>
+  <g class="leaf-node" data-tip="quantification">
+    <rect x="225" y="400" width="180" height="60" rx="6" fill="#1a0f14" stroke="#ff6b6b" stroke-width="1.5" stroke-opacity="0.7" class="leaf-bg"/>
+    <text x="315" y="424" text-anchor="middle" font-family="Syne" font-weight="600" font-size="10" fill="#ff6b6b">Quantification</text>
+    <text x="315" y="440" text-anchor="middle" font-family="Space Mono" font-size="8" fill="#8892b0">featureCounts · Kallisto</text>
+  </g>
+
+  <!-- ============================================================ -->
+  <!--  BRANCH 2: NORMALIZATION (left, yellow)                       -->
+  <!-- ============================================================ -->
+  <g class="branch-node" data-tip="normalization">
+    <circle cx="440" cy="500" r="42" fill="#0d1420" stroke="#ffd93d" stroke-width="2" class="node-bg"/>
+    <text x="440" y="494" text-anchor="middle" font-family="Syne" font-weight="700" font-size="10" fill="#ffd93d">NORMAL-</text>
+    <text x="440" y="508" text-anchor="middle" font-family="Syne" font-weight="700" font-size="10" fill="#ffd93d">IZATION</text>
+  </g>
+  <g class="leaf-node" data-tip="within-study">
+    <rect x="90" y="410" width="180" height="60" rx="6" fill="#1a1600" stroke="#ffd93d" stroke-width="1.5" stroke-opacity="0.7" class="leaf-bg"/>
+    <text x="180" y="434" text-anchor="middle" font-family="Syne" font-weight="600" font-size="10" fill="#ffd93d">Within-Study</text>
+    <text x="180" y="450" text-anchor="middle" font-family="Space Mono" font-size="8" fill="#8892b0">DESeq2 · edgeR · Quantile</text>
+  </g>
+  <g class="leaf-node" data-tip="cross-study">
+    <rect x="80" y="480" width="180" height="60" rx="6" fill="#1a1600" stroke="#ffd93d" stroke-width="1.5" stroke-opacity="0.7" class="leaf-bg"/>
+    <text x="170" y="504" text-anchor="middle" font-family="Syne" font-weight="600" font-size="10" fill="#ffd93d">Cross-Study</text>
+    <text x="170" y="520" text-anchor="middle" font-family="Space Mono" font-size="8" fill="#8892b0">ComBat · Z-score · RankProd</text>
+  </g>
+  <g class="leaf-node" data-tip="transformation">
+    <rect x="100" y="540" width="180" height="60" rx="6" fill="#1a1600" stroke="#ffd93d" stroke-width="1.5" stroke-opacity="0.7" class="leaf-bg"/>
+    <text x="190" y="564" text-anchor="middle" font-family="Syne" font-weight="600" font-size="10" fill="#ffd93d">Transformation</text>
+    <text x="190" y="580" text-anchor="middle" font-family="Space Mono" font-size="8" fill="#8892b0">VST · rlog</text>
+  </g>
+
+  <!-- ============================================================ -->
+  <!--  BRANCH 3: STATISTICAL APPROACHES (bottom-left, green)        -->
+  <!-- ============================================================ -->
+  <g class="branch-node" data-tip="statistics">
+    <circle cx="460" cy="660" r="42" fill="#0d1420" stroke="#6bcb77" stroke-width="2" class="node-bg"/>
+    <text x="460" y="654" text-anchor="middle" font-family="Syne" font-weight="700" font-size="10" fill="#6bcb77">STATISTICAL</text>
+    <text x="460" y="668" text-anchor="middle" font-family="Syne" font-weight="700" font-size="10" fill="#6bcb77">MODELS</text>
+  </g>
+  <g class="leaf-node" data-tip="fixed-effects">
+    <rect x="205" y="660" width="200" height="60" rx="6" fill="#0d1a0f" stroke="#6bcb77" stroke-width="1.5" stroke-opacity="0.7" class="leaf-bg"/>
+    <text x="305" y="684" text-anchor="middle" font-family="Syne" font-weight="600" font-size="10" fill="#6bcb77">Fixed-Effects Model</text>
+    <text x="305" y="700" text-anchor="middle" font-family="Space Mono" font-size="8" fill="#8892b0">Homogeneous study designs</text>
+  </g>
+  <g class="leaf-node" data-tip="random-effects">
+    <rect x="190" y="730" width="215" height="60" rx="6" fill="#0d1a0f" stroke="#6bcb77" stroke-width="1.5" stroke-opacity="0.7" class="leaf-bg"/>
+    <text x="297" y="754" text-anchor="middle" font-family="Syne" font-weight="600" font-size="10" fill="#6bcb77">Random-Effects Model</text>
+    <text x="297" y="770" text-anchor="middle" font-family="Space Mono" font-size="8" fill="#8892b0">Heterogeneous datasets</text>
+  </g>
+  <g class="leaf-node" data-tip="pvalue-combine">
+    <rect x="330" y="745" width="200" height="60" rx="6" fill="#0d1a0f" stroke="#6bcb77" stroke-width="1.5" stroke-opacity="0.7" class="leaf-bg"/>
+    <text x="430" y="769" text-anchor="middle" font-family="Syne" font-weight="600" font-size="10" fill="#6bcb77">P-value Combination</text>
+    <text x="430" y="785" text-anchor="middle" font-family="Space Mono" font-size="8" fill="#8892b0">Fisher's · Stouffer's Z-score</text>
+  </g>
+
+  <!-- ============================================================ -->
+  <!--  BRANCH 4: COMPUTATIONAL TOOLS (bottom-right, blue)           -->
+  <!-- ============================================================ -->
+  <g class="branch-node" data-tip="tools">
+    <circle cx="940" cy="660" r="42" fill="#0d1420" stroke="#4d96ff" stroke-width="2" class="node-bg"/>
+    <text x="940" y="654" text-anchor="middle" font-family="Syne" font-weight="700" font-size="10" fill="#4d96ff">COMPUT.</text>
+    <text x="940" y="668" text-anchor="middle" font-family="Syne" font-weight="700" font-size="10" fill="#4d96ff">TOOLS</text>
+  </g>
+  <g class="leaf-node" data-tip="pkg1">
+    <rect x="995" y="660" width="200" height="60" rx="6" fill="#0d1220" stroke="#4d96ff" stroke-width="1.5" stroke-opacity="0.7" class="leaf-bg"/>
+    <text x="1095" y="684" text-anchor="middle" font-family="Syne" font-weight="600" font-size="10" fill="#4d96ff">Core Packages</text>
+    <text x="1095" y="700" text-anchor="middle" font-family="Space Mono" font-size="8" fill="#8892b0">metaRNASeq · metaseqR2 · DExMA</text>
+  </g>
+  <g class="leaf-node" data-tip="pkg2">
+    <rect x="1000" y="745" width="195" height="60" rx="6" fill="#0d1220" stroke="#4d96ff" stroke-width="1.5" stroke-opacity="0.7" class="leaf-bg"/>
+    <text x="1097" y="769" text-anchor="middle" font-family="Syne" font-weight="600" font-size="10" fill="#4d96ff">Advanced Packages</text>
+    <text x="1097" y="785" text-anchor="middle" font-family="Space Mono" font-size="8" fill="#8892b0">MetaDE · GeneMeta · MetaGen</text>
+  </g>
+  <g class="leaf-node" data-tip="pkg3">
+    <rect x="870" y="745" width="190" height="60" rx="6" fill="#0d1220" stroke="#4d96ff" stroke-width="1.5" stroke-opacity="0.7" class="leaf-bg"/>
+    <text x="965" y="769" text-anchor="middle" font-family="Syne" font-weight="600" font-size="10" fill="#4d96ff">Platform Tools</text>
+    <text x="965" y="785" text-anchor="middle" font-family="Space Mono" font-size="8" fill="#8892b0">SMAGEXP · metafoR</text>
+  </g>
+
+  <!-- ============================================================ -->
+  <!--  BRANCH 5: APPLICATIONS (right, purple)                       -->
+  <!-- ============================================================ -->
+  <g class="branch-node" data-tip="applications">
+    <circle cx="960" cy="500" r="42" fill="#0d1420" stroke="#c77dff" stroke-width="2" class="node-bg"/>
+    <text x="960" y="494" text-anchor="middle" font-family="Syne" font-weight="700" font-size="10" fill="#c77dff">APPLIC-</text>
+    <text x="960" y="508" text-anchor="middle" font-family="Syne" font-weight="700" font-size="10" fill="#c77dff">ATIONS</text>
+  </g>
+  <g class="leaf-node" data-tip="gene-id">
+    <rect x="1120" y="410" width="175" height="60" rx="6" fill="#1a0f2a" stroke="#c77dff" stroke-width="1.5" stroke-opacity="0.7" class="leaf-bg"/>
+    <text x="1207" y="434" text-anchor="middle" font-family="Syne" font-weight="600" font-size="10" fill="#c77dff">Key Gene ID</text>
+    <text x="1207" y="450" text-anchor="middle" font-family="Space Mono" font-size="8" fill="#8892b0">DEGs · Stress response genes</text>
+  </g>
+  <g class="leaf-node" data-tip="crop-improv">
+    <rect x="1135" y="480" width="175" height="60" rx="6" fill="#1a0f2a" stroke="#c77dff" stroke-width="1.5" stroke-opacity="0.7" class="leaf-bg"/>
+    <text x="1222" y="504" text-anchor="middle" font-family="Syne" font-weight="600" font-size="10" fill="#c77dff">Crop Improvement</text>
+    <text x="1222" y="520" text-anchor="middle" font-family="Space Mono" font-size="8" fill="#8892b0">Breeding · MAS · GWAS</text>
+  </g>
+  <g class="leaf-node" data-tip="evolution">
+    <rect x="1115" y="545" width="175" height="60" rx="6" fill="#1a0f2a" stroke="#c77dff" stroke-width="1.5" stroke-opacity="0.7" class="leaf-bg"/>
+    <text x="1202" y="569" text-anchor="middle" font-family="Syne" font-weight="600" font-size="10" fill="#c77dff">Evolutionary Insights</text>
+    <text x="1202" y="585" text-anchor="middle" font-family="Space Mono" font-size="8" fill="#8892b0">Cross-species comparisons</text>
+  </g>
+
+  <!-- ============================================================ -->
+  <!--  BRANCH 6: CHALLENGES (top-right, orange)                     -->
+  <!-- ============================================================ -->
+  <g class="branch-node" data-tip="challenges">
+    <circle cx="960" cy="340" r="42" fill="#0d1420" stroke="#ff9f43" stroke-width="2" class="node-bg"/>
+    <text x="960" y="334" text-anchor="middle" font-family="Syne" font-weight="700" font-size="10" fill="#ff9f43">CHALLEN-</text>
+    <text x="960" y="348" text-anchor="middle" font-family="Syne" font-weight="700" font-size="10" fill="#ff9f43">GES</text>
+  </g>
+  <g class="leaf-node" data-tip="heterogeneity">
+    <rect x="1005" y="225" width="195" height="60" rx="6" fill="#1a1200" stroke="#ff9f43" stroke-width="1.5" stroke-opacity="0.7" class="leaf-bg"/>
+    <text x="1102" y="249" text-anchor="middle" font-family="Syne" font-weight="600" font-size="10" fill="#ff9f43">Dataset Heterogeneity</text>
+    <text x="1102" y="265" text-anchor="middle" font-family="Space Mono" font-size="8" fill="#8892b0">Platform · Design variability</text>
+  </g>
+  <g class="leaf-node" data-tip="bias">
+    <rect x="1025" y="310" width="190" height="60" rx="6" fill="#1a1200" stroke="#ff9f43" stroke-width="1.5" stroke-opacity="0.7" class="leaf-bg"/>
+    <text x="1120" y="334" text-anchor="middle" font-family="Syne" font-weight="600" font-size="10" fill="#ff9f43">Selection Bias</text>
+    <text x="1120" y="350" text-anchor="middle" font-family="Space Mono" font-size="8" fill="#8892b0">Publication bias · Dataset bias</text>
+  </g>
+  <g class="leaf-node" data-tip="batch">
+    <rect x="1005" y="390" width="190" height="60" rx="6" fill="#1a1200" stroke="#ff9f43" stroke-width="1.5" stroke-opacity="0.7" class="leaf-bg"/>
+    <text x="1100" y="414" text-anchor="middle" font-family="Syne" font-weight="600" font-size="10" fill="#ff9f43">Batch Effects</text>
+    <text x="1100" y="430" text-anchor="middle" font-family="Space Mono" font-size="8" fill="#8892b0">ComBat · re-annotation needed</text>
+  </g>
+
+  <!-- ============================================================ -->
+  <!--  BRANCH 7: AI & MULTI-OMICS (top-center, cyan)               -->
+  <!-- ============================================================ -->
+  <g class="branch-node" data-tip="ai">
+    <circle cx="700" cy="290" r="42" fill="#0d1420" stroke="#00d2d3" stroke-width="2" class="node-bg"/>
+    <text x="700" y="284" text-anchor="middle" font-family="Syne" font-weight="700" font-size="10" fill="#00d2d3">AI &amp;</text>
+    <text x="700" y="298" text-anchor="middle" font-family="Syne" font-weight="700" font-size="10" fill="#00d2d3">MULTI-OMICS</text>
+  </g>
+  <g class="leaf-node" data-tip="deep-learning">
+    <rect x="480" y="130" width="195" height="60" rx="6" fill="#0d1a1a" stroke="#00d2d3" stroke-width="1.5" stroke-opacity="0.7" class="leaf-bg"/>
+    <text x="577" y="154" text-anchor="middle" font-family="Syne" font-weight="600" font-size="10" fill="#00d2d3">Deep Learning</text>
+    <text x="577" y="170" text-anchor="middle" font-family="Space Mono" font-size="8" fill="#8892b0">CNN · RNN · Autoencoder</text>
+  </g>
+  <g class="leaf-node" data-tip="gans">
+    <rect x="605" y="100" width="190" height="60" rx="6" fill="#0d1a1a" stroke="#00d2d3" stroke-width="1.5" stroke-opacity="0.7" class="leaf-bg"/>
+    <text x="700" y="124" text-anchor="middle" font-family="Syne" font-weight="600" font-size="10" fill="#00d2d3">GAN / VAE Models</text>
+    <text x="700" y="140" text-anchor="middle" font-family="Space Mono" font-size="8" fill="#8892b0">Batch correction · Data harmonize</text>
+  </g>
+  <g class="leaf-node" data-tip="multiomics">
+    <rect x="725" y="130" width="195" height="60" rx="6" fill="#0d1a1a" stroke="#00d2d3" stroke-width="1.5" stroke-opacity="0.7" class="leaf-bg"/>
+    <text x="822" y="154" text-anchor="middle" font-family="Syne" font-weight="600" font-size="10" fill="#00d2d3">Multi-Omics</text>
+    <text x="822" y="170" text-anchor="middle" font-family="Space Mono" font-size="8" fill="#8892b0">Proteomics · Metabolomics · GWAS</text>
+  </g>
+
+  <!-- ============================================================ -->
+  <!--  INTERPRETATION note at bottom center                         -->
+  <!-- ============================================================ -->
+  <g>
+    <rect x="510" y="870" width="380" height="80" rx="8" fill="rgba(0,255,200,0.04)" stroke="rgba(0,255,200,0.2)" stroke-width="1"/>
+    <text x="700" y="896" text-anchor="middle" font-family="Syne" font-weight="700" font-size="11" fill="#00ffc8">INTERPRETING META-ANALYSIS RESULTS</text>
+    <text x="700" y="914" text-anchor="middle" font-family="Space Mono" font-size="8" fill="#8892b0">Effect sizes · Heterogeneity (I² / Q-test) · Publication bias (funnel plots)</text>
+    <text x="700" y="930" text-anchor="middle" font-family="Space Mono" font-size="8" fill="#8892b0">GO enrichment · Pathway analysis · Sensitivity analysis</text>
+    <line x1="700" y1="500" x2="700" y2="870" stroke="rgba(0,255,200,0.12)" stroke-width="1" stroke-dasharray="4,4"/>
+  </g>
+
+</svg>
+</div>
+
+<!-- Tooltip -->
+<div class="tooltip" id="tooltip"></div>
+
+<!-- Legend -->
+<div class="legend">
+  <div class="legend-title">Branches</div>
+  <div class="legend-item"><div class="legend-dot" style="background:#ff6b6b"></div>Data Collection</div>
+  <div class="legend-item"><div class="legend-dot" style="background:#ffd93d"></div>Normalization</div>
+  <div class="legend-item"><div class="legend-dot" style="background:#6bcb77"></div>Statistical Models</div>
+  <div class="legend-item"><div class="legend-dot" style="background:#4d96ff"></div>Computational Tools</div>
+  <div class="legend-item"><div class="legend-dot" style="background:#c77dff"></div>Applications</div>
+  <div class="legend-item"><div class="legend-dot" style="background:#ff9f43"></div>Challenges</div>
+  <div class="legend-item"><div class="legend-dot" style="background:#00d2d3"></div>AI & Multi-Omics</div>
+</div>
+
+<script>
+  const tipData = {
+    "data-collection": {
+      title: "Data Collection & Preparation",
+      body: "RNA-Seq datasets sourced from GEO and ArrayExpress. Preprocessing includes quality control, read trimming, alignment to reference genomes, and expression quantification."
+    },
+    "repositories": {
+      title: "Public Repositories",
+      body: "NCBI Gene Expression Omnibus (GEO) and EMBL-EBI ArrayExpress are primary sources for publicly available RNA-Seq datasets across plant species."
+    },
+    "qc": {
+      title: "Quality Control & Trimming",
+      body: "Raw sequencing data is assessed and cleaned. Low-quality reads and adapter sequences are trimmed before alignment to reference genomes."
+    },
+    "quantification": {
+      title: "Expression Quantification",
+      body: "Tools like featureCounts and Kallisto generate expression count matrices from aligned reads, enabling cross-study comparisons."
+    },
+    "normalization": {
+      title: "Normalization Strategies",
+      body: "Critical step to address sequencing depth differences, composition bias, and inter-study variability. Applied at within-study and cross-study levels."
+    },
+    "within-study": {
+      title: "Within-Study Normalization",
+      body: "DESeq2 median-of-ratios handles outliers and library size. edgeR TMM corrects composition bias. Quantile normalization makes distributions identical across samples."
+    },
+    "cross-study": {
+      title: "Cross-Study Normalization",
+      body: "ComBat (empirical Bayes) removes batch effects. Z-score standardization enables comparisons across different scales. RankProd minimizes platform bias."
+    },
+    "transformation": {
+      title: "Count Data Transformation",
+      body: "VST (Variance Stabilizing Transformation) reduces mean-variance dependency. rlog applies regularized log transformation, ideal for small datasets."
+    },
+    "statistics": {
+      title: "Statistical Approaches",
+      body: "Fixed-effects and random-effects models form the backbone of meta-analysis. P-value combination methods (Fisher's, Stouffer's) aggregate significance across studies."
+    },
+    "fixed-effects": {
+      title: "Fixed-Effects Model",
+      body: "Assumes constant effect size across studies. Best for homogeneous datasets with similar designs. Provides precise estimates with narrow confidence intervals."
+    },
+    "random-effects": {
+      title: "Random-Effects Model",
+      body: "Accounts for between-study variability. More appropriate for RNA-seq meta-analysis with diverse experimental protocols. Includes Bayesian hierarchical extensions."
+    },
+    "pvalue-combine": {
+      title: "P-value Combination",
+      body: "Fisher's combined probability test uses χ² statistic from -2Σln(pi). Stouffer's Z-score method incorporates study weights based on sample size for more balanced integration."
+    },
+    "tools": {
+      title: "Computational Tools & Software",
+      body: "Multiple R packages and platforms exist for RNA-seq meta-analysis, each with distinct strengths in normalization, statistical testing, and data handling."
+    },
+    "pkg1": {
+      title: "Core R Packages",
+      body: "metaRNASeq: simple p-value methods. metaseqR2: comprehensive normalization. DExMA: handles fixed/random effects and missing data."
+    },
+    "pkg2": {
+      title: "Advanced Packages",
+      body: "MetaDE: combines effect sizes and p-values. GeneMeta: empirical Bayes for high-throughput data. MetaGen: includes gene set enrichment analysis."
+    },
+    "pkg3": {
+      title: "Platform-Based Tools",
+      body: "SMAGEXP integrates with Galaxy for accessible meta-analysis. metafoR provides flexible framework with functional data integration."
+    },
+    "applications": {
+      title: "Applications in Plant Genomics",
+      body: "RNA-seq meta-analysis drives key gene discovery, regulatory network mapping, crop improvement, and evolutionary insights across diverse plant species."
+    },
+    "gene-id": {
+      title: "Key Gene Identification",
+      body: "Identifies consistently differentially expressed genes (DEGs) across studies. Reveals stress-responsive genes, conserved pathways, and novel regulatory targets."
+    },
+    "crop-improv": {
+      title: "Crop Improvement",
+      body: "Enables development of genetic markers for breeding programs. Supports marker-assisted selection (MAS), GWAS, and genomic selection for drought tolerance, disease resistance, and yield."
+    },
+    "evolution": {
+      title: "Evolutionary Insights",
+      body: "Cross-species transcriptomic comparisons reveal conserved vs. lineage-specific adaptations. Traces evolution of regulatory networks and gene functions over time."
+    },
+    "challenges": {
+      title: "Challenges & Limitations",
+      body: "Integrating RNA-seq data faces dataset selection bias, quality inconsistencies, batch effects, and substantial computational demands."
+    },
+    "heterogeneity": {
+      title: "Dataset Heterogeneity",
+      body: "Variability in experimental design, sequencing platforms, library preparation, and data processing workflows limits direct comparability across studies."
+    },
+    "bias": {
+      title: "Selection & Publication Bias",
+      body: "Studies with significant results are more likely published. Uneven distribution of genotypes, stress types, or conditions can distort meta-analysis outcomes."
+    },
+    "batch": {
+      title: "Batch Effects",
+      body: "Technical artifacts from different labs, platforms, or runs. Addressed with ComBat, re-annotation pipelines, and standardized quality control procedures."
+    },
+    "ai": {
+      title: "AI & Multi-Omics Integration",
+      body: "Machine learning and deep learning transform meta-analysis capability. Multi-omics integration (proteomics, metabolomics, epigenomics) provides systems-level insights."
+    },
+    "deep-learning": {
+      title: "Deep Learning Models",
+      body: "CNNs, RNNs, and autoencoders learn complex hierarchical features from high-dimensional gene expression data. Transfer learning enables cross-species predictions."
+    },
+    "gans": {
+      title: "Generative Models (GANs/VAEs)",
+      body: "Generative adversarial networks and variational autoencoders correct nonlinear batch effects and align datasets across platforms while preserving biological variation."
+    },
+    "multiomics": {
+      title: "Multi-Omics Integration",
+      body: "Combining RNA-seq with genomics (SNPs/GWAS/eQTL), epigenomics (methylation/histone), proteomics, and metabolomics provides comprehensive regulatory context."
+    }
+  };
+
+  const tooltip = document.getElementById('tooltip');
+
+  document.querySelectorAll('[data-tip]').forEach(el => {
+    el.addEventListener('mouseenter', (e) => {
+      const key = el.getAttribute('data-tip');
+      const data = tipData[key];
+      if (data) {
+        tooltip.innerHTML = `<strong>${data.title}</strong>${data.body}`;
+        tooltip.classList.add('show');
+      }
+    });
+    el.addEventListener('mousemove', (e) => {
+      let x = e.clientX + 16;
+      let y = e.clientY + 16;
+      if (x + 320 > window.innerWidth) x = e.clientX - 330;
+      if (y + 120 > window.innerHeight) y = e.clientY - 130;
+      tooltip.style.left = x + 'px';
+      tooltip.style.top = y + 'px';
+    });
+    el.addEventListener('mouseleave', () => {
+      tooltip.classList.remove('show');
+    });
+  });
+</script>
+</body>
+</html>
